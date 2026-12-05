@@ -12,6 +12,8 @@
 *            why they are located after the end of the "official" source code.
 * =============================================================================
 
+         DO    swPET      ; best to put this inside the include
+
 PATCH1   CLC
          JMP   STPEND
 
@@ -62,6 +64,8 @@ PATCH7   EQU   $E7F3      ; yet another patch but at an inconvenient location ..
 *        ADC #$05
 *        LDY #$00
 *        RTS
+         FIN
+
          FIN
 
 * =============================================================================

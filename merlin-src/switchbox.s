@@ -11,10 +11,10 @@
 
 valSim   EQU   0          ; PDP-10 simulating 6502
 valKIM   EQU   1          ; MOS TECH,KIM
-valOSI   EQU   2
+valOSI   EQU   2          ; Ohio Scientific
 valPET   EQU   3          ; Commodore PET
 valApple EQU   4          ; Apple II
-valSTM   EQU   5
+valSTM   EQU   5          ; Maybe Semi-Tech Microelectronics
 
 REALIO   EQU   4
 
@@ -50,4 +50,3 @@ swOSI      EQU   0
 swOSIFIX   EQU   0
 swPET      EQU   0
 swAPPLE2   EQU   1
-

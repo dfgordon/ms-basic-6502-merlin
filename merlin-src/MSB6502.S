@@ -219,7 +219,7 @@
 * Merlin 32 behaviors lead us to:
 * (1) ZP locations are provided to the extensions as equivalences in a header file.
 *     N.b. this means the ZP dummy section and the header file have to be manually harmonized.
-* (2) CRDO entry had to be entered inline in the code
+* (2) CRDO and BUF entries had to be entered inline in the code
          DO    swAPPLE2
 
 * DFG - imports from the Apple Extensions
@@ -233,11 +233,17 @@
 * DFG - imports from the Apple F8 ROM
          EXT   HOME,GETLN,COUT,MON_WAIT,SCRN,PREAD
 
-* DFG - things we would like to export, but were forced to hard code,
-* either inline or in a header.
+* DFG - ZP entry points to export to Apple, if Merlin 32 is someday
+* updated to resolve the addressing mode in the expected way.
 *         ENT   LINNUM,PRGEND,STREND,MEMSIZ,FRETOP,VARTAB
 *         ENT   TXTPTR,CURLIN,LOWTR,FAC,DSCTMP,SUBFLG
-*         ENT   BUF,AMPERV
+
+* DFG - non-ZP entry points to export to Apple
+         ENT   BASIC,BASIC2
+         ENT   STROUT,READY,FRMNUM,GETADR,GETBYT,SYNCHR
+         ENT   CLEARC,REMN,ADDON,CHRGOT,GOTO,NEWSTT
+         ENT   FCERR,OMERR,SNERR,LINGET,FNDLIN,FINI
+         ENT   PTRGET,VARTIO,GETAR2
 
 * DFG - tokens to export to Apple
 * There is a Merlin 32 issue here where this will induce an inline entry
@@ -245,13 +251,6 @@
 * equivalence evaluation to fail. Furthermore, this happens even if the
 * below is turned off by the conditional.
 *         ENT   ATTK,GOTOTK,TOTK
-
-* DFG - entry points to export to Apple
-         ENT   BASIC,BASIC2
-         ENT   STROUT,READY,FRMNUM,GETADR,GETBYT,SYNCHR
-         ENT   CLEARC,REMN,ADDON,CHRGOT,GOTO,NEWSTT
-         ENT   FCERR,OMERR,SNERR,LINGET,FNDLIN,FINI
-         ENT   PTRGET,VARTIO,GETAR2
 
          FIN
 
@@ -270,7 +269,12 @@
 * However testing only verifies the following:
 *   (i) the assembler produces output consistent with UB's original reference images
 *   (ii) DASM and Merlin 32 produce the same output for the 9 possible coarse grained settings
-* N.b. unreferenced symbols are not exhaustively guarded by conditionals.
+*
+* Items of particular note:
+* * ENDCON branching is resolved using a 3-state switch `swEndCon`
+* * Selection of `con_zero` is resolved using coarse settings at the point of selection
+* * BUF is always generated as an address label, never as an equivalence
+* * Linting may pick up unreferenced symbols depending on settings
 
 * -------- Open settings for the PDP-10 simulator --------
          DO    REALIO=valSim
@@ -294,7 +298,7 @@ ROMLOC   EQU   $2000      ; ADDRESS OF START OF PURE SEGMENT.
 RAMLOC   EQU   $0300
 FCELIM   EQU   240        ; added by UB
 STKGAP   EQU   259        ; added by UB
-swGOEND  EQU   1          ; DFG - added this switch to allow GOEND handling in Merlin
+swEndCon EQU   1          ; DFG - 1=JMP, 2=BEQ direct, 3=BEQ relay
          FIN
 * -------- Close PDP-10 simulator --------
 
@@ -320,7 +324,7 @@ ROMLOC   EQU   $2000      ; ADDRESS OF START OF PURE SEGMENT.
 RAMLOC   EQU   $4000
 FCELIM   EQU   240        ; added by UB
 STKGAP   EQU   259        ; added by UB
-swGOEND  EQU   1          ; DFG - added this switch to allow GOEND handling in Merlin
+swEndCon EQU   1          ; DFG - 1=JMP, 2=BEQ direct, 3=BEQ relay
          FIN
 * -------- Close STM --------
 
@@ -362,13 +366,12 @@ LNGERR   EQU   0
 STKGAP   EQU   259
 BUFPAG   EQU   2
 BUFLEN   EQU   81
-BUF      EQU   512
 TRMPOS   EQU   $C6
 FCELIM   EQU   240        ; added by UB
 CQTIMR   EQU   $8D
 CQSTAT   EQU   $96
 CQHTIM   EQU   $E844
-swGOEND  EQU   1
+swEndCon EQU   1          ; DFG - 1=JMP, 2=BEQ direct, 3=BEQ relay
          FIN
          DO    {REALIO=valPET}*swPET
 LNGERR   EQU   1
@@ -382,9 +385,7 @@ FCELIM   EQU   10
 CQTIMR   EQU   $200
 CQSTAT   EQU   $20C
 CQHTIM   EQU   $9044
-swGOEND  EQU   0          ; DFG - direct to ENDCON
-* DFG - equating ZERO to CON_ZERO was removed and is now
-* handled by conditionals at the point of the only 2 references
+swEndCon EQU   2          ; DFG - 1=JMP, 2=BEQ direct, 3=BEQ relay
          FIN
 * -------- Close Commodore --------
 
@@ -395,7 +396,6 @@ LONGI    EQU   1          ; LONG INITIALIZATION SWITCH.
 INTPRC   EQU   1          ; INTEGER ARRAYS.
 ADDPRC   EQU   1          ; FOR ADDITIONAL PRECISION.
 NULCMD   EQU   1          ; FOR THE "NULL" COMMAND
-swGOEND  EQU   0          ; direct to ENDCON
 LNGERR   EQU   1
 TIME     EQU   0          ; CAPABILITY TO EQU AND READ A CLK.
 GETCMD   EQU   1
@@ -415,11 +415,13 @@ CZGETL   EQU   $1E5A
          DO    {REALIO=valKIM}*{swKIM=0}
 ROMSW    EQU   1
 FCELIM   EQU   240        ; added by UB
+swEndCon EQU   1          ; DFG - 1=JMP, 2=BEQ direct, 3=BEQ relay
          FIN
          DO    {REALIO=valKIM}*{swKIM}
 ROMSW    EQU   0
 REMSTK   EQU   $FC
 FCELIM   EQU   242
+swEndCon EQU   2          ; DFG - 1=JMP, 2=BEQ direct, 3=BEQ relay
          FIN
 * -------- Close KIM --------
 
@@ -449,10 +451,15 @@ ADDPRC   EQU   0
 INTPRC   EQU   0
 DISKO    EQU   1
 GETCMD   EQU   0
-swGOEND  EQU   0          ; DFG - direct to ENDCON
 FCELIM   EQU   10
 REMSTK   EQU   $FC
 PI       EQU   $FF
+         FIN
+         DO    {REALIO=valOSI}*{swOSI=0}
+swEndCon EQU   1          ; DFG - 1=JMP, 2=BEQ direct, 3=BEQ relay
+         FIN
+         DO    {REALIO=valOSI}*{swOSI}
+swEndCon EQU   2          ; DFG - 1=JMP, 2=BEQ direct, 3=BEQ relay
          FIN
 * -------- Close OSI --------
 
@@ -470,14 +477,12 @@ ROMSW    EQU   1          ; TELLS IF THIS IS ON ROM.
 CLMWID   EQU   14
 FCELIM   EQU   240        ; added by UB
 STKGAP   EQU   259        ; added by UB
-swGOEND  EQU   1          ; DFG - added this switch to allow GOEND handling in Merlin
 CQINLN   EQU   $FD67
 CQPRMP   EQU   $33
 CQINCH   EQU   $FD0C
 CQCOUT   EQU   $FECD
 CQCSIN   EQU   $FEFD
 BUFPAG   EQU   2
-BUF      EQU   512
 OUTCH    EQU   $FDED
 CZGETL   EQU   $FD0C
 LINLEN   EQU   40
@@ -486,9 +491,12 @@ STKEND   EQU   507
 LNGERR   EQU   1
 DISKO    EQU   1          ; added by UB
          FIN
-* DFG - equivalences for Applesoft that are not ZP addresses
+         DO    {REALIO=valApple}*{swAPPLE2=0}
+swEndCon EQU   1          ; DFG - 1=JMP, 2=BEQ direct, 3=BEQ relay
+         FIN
          DO    {REALIO=valApple}*swAPPLE2
 BADRESP  EQU   254        ; DFG - moved from UB's header to here
+swEndCon EQU   3          ; DFG - 1=JMP, 2=BEQ direct, 3=BEQ relay
          FIN
 * -------- Close Apple --------
 
@@ -1222,58 +1230,16 @@ CONTW    EQU   15         ; CHARACTER TO SUPPRESS OUTPUT.
 * PAGE
 * SUBTTL     PAGE ZERO.
 
-* DFG - There are combined problems with both Merlin 32 and the Merlin6502
-* language server that lead me to creating 3 separate PUT files for the
-* zero page, all of this having to do with Apple cases. The only way I have
-* found to assemble Applesoft is by (i) dividing the code into 3 modules
-* (which works out neatly as MS, Apple, and F8 ROM), and (ii) using dummy
-* sections for the low memory stuff. The involved Merlin 32 issues are:
+* DFG - In MS and UB sources the low memory area was inline, and was assembled.
+* Here, we gather all the low memory symbols into dummy sections in the below PUT file,
+* whose structure mirrors the original as close as possible.
+* In navigating this we encountered the following Merlin 32 issues:
 *   1. high memory bug - if we try to assemble full memory it fails
 *   2. ORG is ignored in a dummy section
 *   3. dummy symbols seem to be evaluated only on the first pass (which can be worked around)
-*   4. wrongly and unpredictably errors out on repeated equivalences despite conditional guards
-* The LSP issues are
-*   1. Interleaving conditional and dummy folds cause analysis to be aborted
+*   4. includes are included before conditionals are evaluated (leads to mysterious errors)
 
-         DO    REALIO#valApple
-         PUT   msb.zp     ; this is a single dummy section
-         FIN
-         DO    {REALIO=valApple}*{swAPPLE2=0}
-         PUT   msb.zp.apple ; this contains multiple dummy sections
-         FIN
-         DO    {REALIO=valApple}*swAPPLE2
-         PUT   msb.zp.apple.ext ; this contains multiple dummy sections
-         FIN
-
-* DFG - for some reason this had to moved out of the PUT file or else
-* Merlin 32 would wrongly flag a redefined label
-         DO    swOSI+swPET
-VARTXT   EQU   LINNUM
-         ELSE
-VARTXT   EQU   OPPTR      ; POINTER INTO LIST OF VARIABLES.
-         FIN
-
-         DUM   255        ; PAGE 1 STUFF COMING UP.
-LOFBUF   DS    1          ; THE LOW FAC BUFFER. COPYABLE.
-
-* --- PAGE ZERO/ONE BOUNDARY ---
-
-                          ; MUST HAVE 13 CONTIGUOUS BYTES.
-FBUFFR   DS    3*ADDPRC+13 ; BUFFER FOR "FOUT".
-                          ; ON PAGE 1 SO THAT STRING IS NOT COPIED.
-
-* STACK IS LOCATED HERE. IE FROM THE END OF FBUFFR TO STKEND.
-
-         DEND
-
-* --- DFG - PAGE ONE/TWO BOUNDARY ---
-* --- DFG - PAGE TWO/THREE BOUNDARY ---
-
-         DUM   $03F5
-AMPERV   DS    3
-         DEND
-
-* --- DFG - end of low memory stuff ---
+         PUT   msb.low.memory
 
 * PAGE
 * SUBTTL     DISPATCH TABLES, RESERVED WORDS, AND ERROR TEXTS.
@@ -2324,12 +2290,10 @@ INCRTS   RTS              ; END OF INCHR.
 * THEREFORE ALL STATEMENTS APPEAR TOGETHER IN THE
 * RESERVED WORD LIST IN THE SAME ORDER THEY
 * APPEAR IN STMDSP.
-]BUFOFS  EQU   0          ; THE AMOUNT TO OFFSET THE LOW BYTE
+BUFOFS   EQU   BUFPAG*256 ; THE AMOUNT TO OFFSET THE LOW BYTE
                           ; OF THE TEXT POINTER TO GET TO BUF AFTER
                           ; TXTPTR HAS BEEN SETUP TO POINT INTO BUF
-         DO    BUFPAG
-]BUFOFS  EQU   {BUF/256}*256
-         FIN
+                          ; DFG - simplified this equate for Merlin 32
 CRUNCH   LDX   TXTPTR     ; SET SOURCE POINTER.
          DO    swAPPLE2
          DEX
@@ -2345,7 +2309,7 @@ CRUNCH   LDX   TXTPTR     ; SET SOURCE POINTER.
          JMP   NEWSTT
 PARSE    INX
          FIN
-KLOOP    LDA   ]BUFOFS,X
+KLOOP    LDA   BUFOFS,X
          DO    REALIO=valPET
          BPL   CMPSPC     ; GO LOOK AT SPACES.
          CMP   #PI        ; PI??
@@ -2391,7 +2355,7 @@ MUSTCR   STY   BUFPTR     ; SAVE BUFFER POINTER.
          DEX
 RESER    INY
 RESPUL   INX
-RESCON   LDA   ]BUFOFS,X
+RESCON   LDA   BUFOFS,X
          DO    swOSI+swKIM+swPET
          CMP   #$20       ; compare with SPACE character
          BEQ   RESPUL     ; skip spaces
@@ -2451,7 +2415,7 @@ NODATT   SEC              ; PREP TO SBCQ
          SBC   #REMTK-':' ; REM ONLY STOPS ON NULL.
          BNE   KLOOP      ; NO, CONTINUE CRUNCHING.
          STA   ENDCHR     ; REM STOPS ONLY ON NULL, NOT : OR ".
-STR1     LDA   ]BUFOFS,X
+STR1     LDA   BUFOFS,X
          BEQ   STUFFH     ; YES, END OF LINE, SO DONE.
          CMP   ENDCHR     ; END OF GOBBLE?
          BEQ   STUFFH     ; YES, DONE WITH STRING.
@@ -2479,7 +2443,7 @@ NTHIS1   INY
          BPL   NTHIS1     ; END OF ENTRY?
          LDA   RESLST,Y   ; YES. IS IT THE END?
          BNE   RESCON     ; NO, TRY THE NEXT WORD.
-         LDA   ]BUFOFS,X  ; YES, END OF TABLE. GET 1ST CHR.
+         LDA   BUFOFS,X   ; YES, END OF TABLE. GET 1ST CHR.
          BPL   GETBPT     ; STORE IT AWAY (ALWAYS BRANCHES).
 * DFG - Merlin 32 has a problem with conditionals depending on
 * address labels. BUF might be an address label depending on the switchbox.
@@ -2889,15 +2853,14 @@ SNERRJ   JMP   SNERR
 DIRCO1   LDY   #2         ; LOOK AT LINK.
          LDA   (TXTPTR),Y ; IS LINK 0?
          CLC              ; CLR CARRY FOR ENDCON AND MATH THAT FOLLOWS
-         DO    swAPPLE2+swOSI+swKIM+swPET
-         DO    swGOEND=0
+         DO    swEndCon=1
+         JEQ   ENDCON     ; YES - RAN OFF THE END.
+         FIN
+         DO    swEndCon=2
          BEQ   ENDCON
          FIN
-         DO    swGOEND#0
-         BEQ   GOEND
-         FIN
-         ELSE
-         JEQ   ENDCON     ; YES - RAN OFF THE END.
+         DO    swEndCon=3
+         BEQ   GoEnd
          FIN
          INY              ; PUT LINE NUMBER IN CURLIN.
          LDA   (TXTPTR),Y
@@ -2929,8 +2892,8 @@ TRACEQ   BIT   TRCFLG     ; Is TRACE ON? [(bit7)=(OFF<128/ON>127)]
 EXECUTE  JSR   CHRGET
          JSR   GONE3
          JMP   NEWSTT
-         DO    swAPPLE2
-GOEND    BEQ   ENDCON
+         DO    swEndCon=3
+GoEnd    BEQ   ENDCON
          FIN
          DO    swOSI+swPET
 GONE3    BEQ   CONTRT
@@ -3452,9 +3415,9 @@ COPSTR
 INPCOM
          DO    TIME
          LDY   FORPNT+1   ; TI$?
-* DFG added this conditional instead of equating ZERO and CON_ZERO above
+* DFG added this conditional instead of equating ZERO and con_zero above
          DO    swPET.swOSI
-         CPY   #CON_ZERO/256
+         CPY   #con_zero/256
          FIN
          DO    swPET.swOSI=0
          CPY   #ZERO/256  ; ONLY TI$ CAN BE THIS ON ASSIG.
@@ -4968,12 +4931,14 @@ NOTFNS   PLA              ; CHECK WHO'S CALLING.
          CMP   #>ISVRET-1
          BNE   NOTEVL
          FIN
-         DO    swAPPLE2+swKIM+swPET
-LDZR     LDA   #<CON_ZERO
-         LDY   #>CON_ZERO
+         DO    swAPPLE2+swKIM+swPET+swOSI
+LDZR     LDWDI con_zero
          RTS
-CON_ZERO DA    0
-         ELSE
+         FIN
+         DO    swAPPLE2+swKIM+swPET
+con_zero DFB   0,0
+         FIN
+         DO    swAPPLE2+swKIM+swPET+swOSI=0
 LDZR     LDWDI ZERO       ; SET UP PNTR TO SIMULATED ZERO.
          RTS              ; FOR STRINGS OR NUMERIC.
                           ; AND FOR INTEGERS TOO.
@@ -5001,7 +4966,7 @@ QSETAVR
          BEQ   GOBADV
          FIN
          DO    swOSI
-ZERO     DFB   0,0
+con_zero DFB   0,0
          FIN
 VAROK    LDWD  ARYTAB
          STWD  LOWTR      ; LOWEST THING TO MOVE.
@@ -6402,8 +6367,7 @@ PKINC    DEX
          BNE   MRCHKR
          RTS
          FIN
-]PASS    EQU   0          ; avoid the 'PURGE'
-         DO    ]PASS=2    ; this was 'IF2', true in MACRO-10 pass #2
+         DO    PASS=2    ; this was 'IF2', true in MACRO-10 pass #2
 *         PURGE ZSTORD     ; tell MACRO-10 to delete symbol 'ZSTORD'
          FIN
 FADD5    JSR   SHIFTR     ; DO A LONG SHIFT.
@@ -7497,10 +7461,7 @@ FOUT17   LDA   #0         ; A TERMINATOR.
 FOUT20   LDWDI FBUFFR
 FPWRRT   RTS              ; ALL DONE.
 FHALF    DFB   $80,0      ; 1/2
-         DO    swOSI+swPET=0  ; OSI and PET use CON_ZERO
-ZERO
-         FIN
-         DFB   0,0
+ZERO     DFB   0,0        ; DFG - removed guard against unreferenced label
          DO    ADDPRC
          DFB   0
          FIN
@@ -8430,8 +8391,8 @@ LASTWR
          DO    REALIO=0   ; this reserves space for 6502 simulation
 TSTACK   DS    13600
          FIN
-         DO    ]PASS=2    ; this was 'IF2', true in MACRO-10 pass #2
-                          ; tell MACRO-10 to delete symbols A, X, Y
+         DO    PASS=2    ; this was 'IF2', true in MACRO-10 pass #2
+*         PURGE A,X,Y    ; tell MACRO-10 to delete symbols A, X, Y
          FIN
          FIN
 
@@ -8453,9 +8414,7 @@ TSTACK   DS    13600
 * of the above code, we include the patches
 * PATCH1 to PATCH7 as found in PET BASIC 1.
 *
-         DO    swPET
-         PUT   pet1tail
-         FIN
+         PUT   pet1tail   ; conditional is inside
 
 * Here are the UB comments pertaining to Apple, but without the tail:
 *

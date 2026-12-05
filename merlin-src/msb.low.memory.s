@@ -1,7 +1,8 @@
-* Dummy section to generate zero-page symbols for "Primitive Apple MS-BASIC" case.
-* Conditionals that would allow for other cases are retained (from the UB package)
-* even though they do nothing in this configuration.
-* Someday when the toolchains are better we may be able to recombine everything.
+* DFG - Dummy sections to generate low memory symbols for all variants.
+* This now includes symbols spanning pages 0 through 3 inclusive.
+*
+* Side note: Merlin 32 requires each DUM be matched by a DEND.
+* Merlin 16+ accepts multiple DUM canceled by a single DEND.
 
          DUM   $0000
 
@@ -24,13 +25,12 @@ ADRGAY   DA    GIVAYF     ; STORE HERE THE ADDR OF THE
 USRPOK   JMP   FCERR      ; SET UP ORIG BY INIT.
          FIN
 
-                          ;
-                          ; THIS IS THE "VOLATILE" STORAGE AREA AND NONE OF IT
-                          ; CAN BE KEPT IN ROM. ANY CONSTANTS IN THIS AREA CANNOT
-                          ; BE KEPT IN A ROM, BUT MUST BE LOADED IN BY THE
-                          ; PROGRAM INSTRUCTIONS IN ROM.
-                          ;
-                          ; --- GENERAL RAM ---:
+* THIS IS THE "VOLATILE" STORAGE AREA AND NONE OF IT
+* CAN BE KEPT IN ROM. ANY CONSTANTS IN THIS AREA CANNOT
+* BE KEPT IN A ROM, BUT MUST BE LOADED IN BY THE
+* PROGRAM INSTRUCTIONS IN ROM.
+
+* --- GENERAL RAM ---:
 
          DO    swPET
 CHANNL   DS    1
@@ -49,7 +49,7 @@ INTEGR   EQU   CHARAC     ; A ONE-BYTE INTEGER FROM "QINT".
 ENDCHR   DS    1          ; THE OTHER DELIMITING CHARACTER.
 COUNT    DS    1          ; A GENERAL COUNTER.
 
-                          ; --- FLAGS ---:
+* --- FLAGS ---:
 
 DIMFLG   DS    1          ; IN GETTING A POINTER TO A VARIABLE
                           ; IT IS IMPORTANT TO REMEMBER WHETHER IT
@@ -83,12 +83,15 @@ CNTWFL   DS    1          ; SUPPRESS OUTPUT FLAG.
                           ; NON-ZERO MEANS SUPPRESS.
                           ; RESET BY "INPUT", READY AND ERRORS.
                           ; COMPLEMENTED BY INPUT OF ^O.
-         
-         DEND
 
 * ROOM FOR APPLE PAGE 0 STUFF.
+* DFG - The PC advances to $0050 for primitive Apple MS-BASIC (without extensions)
+* whereas for Applesoft this is done further below.
 
-         DUM   $0050      ; For primitive Apple MS-BASIC this goes here
+         DO    {REALIO=valApple}*{swAPPLE2=0}
+         DEND
+         DUM   $0050
+         FIN
 
 * --- RAM DEALING WITH TERMINAL HANDLING ---
 
@@ -107,8 +110,14 @@ NCMWID   DFB   NCMPOS     ; POSITION BEYOND WHICH THERE ARE
                           ; NO MORE FIELDS.
          FIN
 
-* DFG - if we were assembling for Applesoft (with all Apple extensions) we would
-* have DUM $0050 appearing here instead of above.
+* DFG - for Applesoft the "ROOM FOR APPLE PAGE 0 STUFF" is moved here.
+         DO    {REALIO=valApple}*swAPPLE2
+         DEND
+         DUM   $0024
+CH       DS    1          ; DFG - Apple's horizontal cursor
+         DEND
+         DUM   $0050      ; For full Applesoft this goes here
+         FIN
 
          DO    swOSI+swPET=0
 LINNUM   ENT
@@ -127,7 +136,6 @@ LINNUM   ENT
 
          DO    {BUFPAG.swOSI.swPET}=0
 BUF      DS    BUFLEN     ; TYPE IN STORED HERE.
-         FIN
                           ; DIRECT STATEMENTS EXECUTE OUT OF
                           ; HERE. REMEMBER "INPUT" SMASHES BUF.
                           ; MUST BE ON PAGE ZERO
@@ -136,8 +144,9 @@ BUF      DS    BUFLEN     ; TYPE IN STORED HERE.
                           ; INTO STRING SPACE -- WHICH IT MUST.
                           ; N.B. TWO NONZERO BYTES MUST
                           ; PRECEDE "BUFLNM".
+         FIN
 
-                          ; --- STORAGE FOR TEMPORARY THINGS ---:
+* --- STORAGE FOR TEMPORARY THINGS ---:
 
 TEMPPT   DS    1          ; POINTER AT FIRST FREE TEMP DESCRIPTOR.
                           ; INITIALIZED TO POINT TO TEMPST.
@@ -155,7 +164,7 @@ RESLO    DS    1
 ADDEND   EQU   RESMO      ; TEMPORARY USED BY "UMULT".
          DFB   0          ; OVERFLOW FOR RES.
 
-                          ; --- POINTERS INTO DYNAMIC DATA STRUCTURES ---:
+* --- POINTERS INTO DYNAMIC DATA STRUCTURES ---:
 
 TXTTAB   DS    2          ; POINTER TO BEGINNING OF TEXT.
                           ; DOESN'T CHANGE AFTER BEING
@@ -178,7 +187,7 @@ FRETOP   DS    2          ; TOP OF STRING FREE SPACE.
 FRESPC   DS    2          ; POINTER TO NEW STRING.
 MEMSIZ   DS    2          ; HIGHEST LOCATION IN MEMORY.
 
-                          ; --- LINE NUMBERS AND TEXTUAL POINTERS ---:
+* --- LINE NUMBERS AND TEXTUAL POINTERS ---:
 
 CURLIN   DS    2          ; CURRENT LINE #.
                           ; SET TO 0,255 FOR DIRECT STATEMENTS.
@@ -195,7 +204,7 @@ DATPTR   DS    2          ; POINTER TO DATA. INITIALIZED TO POINT
                           ; UPDATED BY EXECUTION OF A "READ".
 INPPTR   DS    2          ; THIS REMEMBERS WHERE INPUT IS COMING FROM.
 
-                          ; --- STUFF USED IN EVALUATIONS ---:
+* --- STUFF USED IN EVALUATIONS ---:
 
 VARNAM   DS    2          ; VARIABLE'S NAME IS STORED HERE.
 VARPNT   DS    2          ; POINTER TO VARIABLE IN MEMORY.
@@ -206,7 +215,11 @@ LSTPNT   EQU   FORPNT     ; PNTR TO LIST STRING.
 ANDMSK   EQU   FORPNT     ; THE MASK USED BY WAIT FOR ANDING.
 EORMSK   EQU   FORPNT+1   ; THE MASK FOR EORING IN WAIT.
 OPPTR    DS    2          ; POINTER TO CURRENT OP'S ENTRY IN "OPTAB".
-* DFG - VARTXT equivalence has been delayed until later
+         DO    swOSI+swPET
+VARTXT   EQU   LINNUM
+         ELSE
+VARTXT   EQU   OPPTR      ; POINTER INTO LIST OF VARIABLES.
+         FIN
 OPMASK   DS    1          ; MASK CREATED BY CURRENT OPERATOR.
 DOMASK   EQU   TANSGN     ; MASK IN USE BY RELATION OPERATIONS.
 DEFPNT   DS    2          ; POINTER USED IN FUNCTION DEFINITION.
@@ -218,7 +231,7 @@ DSCPNT   DS    2          ; POINTER TO A STRING DESCRIPTOR.
 DSCLEN                    ; temporary for string descriptor length
 FOUR6    DFB   STRSIZ     ; VARIABLE CONSTANT USED BY GARB COLLECT.
 
-                          ; --- ET CETERA ---:
+* --- ET CETERA ---:
 
 JMPER    DS   3
 SIZE     EQU   JMPER+1
@@ -245,7 +258,7 @@ DPTFLG   EQU   LOWTR      ; BASE TEN EXPONENT.
 EXPSGN   EQU   LOWTR+1    ; SIGN OF BASE TEN EXPONENT.
                           ;     .ENDIF
 
-                          ; --- THE FLOATING ACCUMULATOR ---:
+* --- THE FLOATING ACCUMULATOR ---:
 
 FAC
 FACEXP   DFB   0
@@ -262,7 +275,7 @@ DSCTMP   EQU   FAC        ; THIS IS WHERE TEMP DESCS ARE BUILT.
 INDICE   EQU   FACMO      ; INDICE IS SET UP HERE BY "QINT".
 BITS     DFB   0          ; SOMETHING FOR "SHIFTR" TO USE.
 
-                          ; --- THE FLOATING ARGUMENT (UNPACKED) ---:
+* --- THE FLOATING ARGUMENT (UNPACKED) ---:
 
 ARGEXP   DFB   0
 ARGHO    DFB   0
@@ -333,4 +346,49 @@ RNDX     DFB   128        ; LOADED OR FROM ROM.
          DFB   89
          FIN
 
+* DFG - in the following block the symbol names are taken
+* from the James P. Davis disassembly
+         DO    {REALIO=valApple}*swAPPLE2
+         DS    8
+AUTORUN  DS    1
+         DS    1
+ERRFLG   DS    1
+         DS    23
+FIRST    DS    1
+SPDBYT   DS    1
+TRCFLG   DS    1
+FLASHBIT DS    1
+         DS    4
+REMSTK   DS    1
+         FIN
+
+         DEND
+
+         DUM   $00FF      ; PAGE 1 STUFF COMING UP.
+LOFBUF   DS    1          ; THE LOW FAC BUFFER. COPYABLE.
+
+* --- PAGE ZERO/ONE BOUNDARY ---
+
+                          ; MUST HAVE 13 CONTIGUOUS BYTES.
+FBUFFR   DS    3*ADDPRC+13 ; BUFFER FOR "FOUT".
+                          ; ON PAGE 1 SO THAT STRING IS NOT COPIED.
+         DEND
+
+* STACK IS LOCATED HERE. IE FROM THE END OF FBUFFR TO STKEND.
+
+* --- DFG - PAGE ONE/TWO BOUNDARY ---
+
+         DUM   $0200
+         DO    BUFPAG=2
+BUF      ENT
+         DS    BUFLEN     ; DFG - MS used an equivalence in the settings,
+                          ; but if we do that we can hit a Merlin 32 issue
+                          ; with exporting the label.
+         FIN
+         DEND
+
+* --- DFG - PAGE TWO/THREE BOUNDARY ---
+
+         DUM   $03F5
+AMPERV   DS    3
          DEND

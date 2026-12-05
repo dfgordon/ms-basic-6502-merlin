@@ -8,13 +8,8 @@
  
          PUT   apple.ext.head ; from UB, which in turn, is from Davis
 
-* DFG - This is defined separately in MSB6502, if it changes there
-* it must be changed here too. We would prefer to import, but there
-* is a Merlin 32 issue with importing equivalences.
-BUF      EQU   512
-
 * DFG - Imports from MSB6502
-         EXT   BASIC,BASIC2
+         EXT   BUF,BASIC,BASIC2
 
 * DFG - Exports to MSB6502
          ENT   HOME,GETLN,COUT,MON_WAIT,SCRN,PREAD

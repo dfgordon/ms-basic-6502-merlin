@@ -11,13 +11,13 @@ Everything is controlled by settings in `switchbox.s`. See comments therein for 
 
 To actually assemble these sources see `scripts`.
 
-## KIM, OSI, and Primitive Commodore
+## KIM, OSI, Primitive Commodore, and Primitive Apple
 
 This is a single source with two includes
 
     * MSB6502.S
       - switchbox.s
-      - msb.zp.s
+      - msb.low.memory.s
 
 ## Commodore PET
 
@@ -25,16 +25,8 @@ This is a single source with three includes
 
     * MSB6502.S
       - switchbox.s
-      - msb.zp.s
+      - msb.low.memory.s
       - pet1tail.s
-
-## Apple II Primitive BASIC
-
-This is a single source with two includes
-
-    * MSB6502.S
-      - switchbox.s
-      - msb.zp.apple.s
 
 ## Applesoft
 
@@ -45,7 +37,7 @@ Apple extensions, and the Apple F8 ROM.
 
     * MSB6502.S
       - switchbox.s
-      - msb.zp.apple.ext.s
+      - msb.low.memory.s
     * apple.extensions.s
       - apple.prim.head.s
       - apple.ext.head.s
